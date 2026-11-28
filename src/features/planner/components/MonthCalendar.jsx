@@ -5,6 +5,7 @@ import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from '../../../shared/ui/
 import { useNoteDialogs } from '../hooks/useNoteDialogs';
 import { useNoteDrag } from '../hooks/useNoteDrag';
 import { usePlannerNotes } from '../hooks/usePlannerNotes';
+import { PlannerStatus } from './PlannerStatus';
 import {
   addDays,
   addMonths,
@@ -72,7 +73,7 @@ function freeLane(visible, startCol, span, skipId) {
 export function MonthCalendar() {
   const { user } = useAuth();
   const userId = user?.user_id;
-  const { notes, move, noteTone } = usePlannerNotes();
+  const { notes, move, noteTone, ready } = usePlannerNotes();
   const { openCreate, openEdit, openDay, dialogs } = useNoteDialogs();
   const gridRef = useRef(null);
   const topRef = useRef(null);
@@ -257,6 +258,7 @@ export function MonthCalendar() {
             <button
               type="button"
               className={styles.create}
+              disabled={!ready}
               onClick={() => openCreate({ start: todayISO, end: todayISO })}
             >
               <PlusIcon className={styles.createIcon} />
@@ -290,6 +292,7 @@ export function MonthCalendar() {
           </div>
         </header>
 
+        <PlannerStatus />
         <div className={styles.weekdays} aria-hidden="true">
           {WEEKDAYS_SHORT.map((name) => (
             <span key={name}>{name}</span>
@@ -323,6 +326,7 @@ export function MonthCalendar() {
                       <button
                         type="button"
                         className={styles.add}
+                        disabled={!ready}
                         aria-label={`Добавить заметку на ${formatDayTitle(date)}`}
                         onClick={() => openCreate({ start: day, end: day })}
                       >
@@ -336,6 +340,7 @@ export function MonthCalendar() {
                     <button
                       type="button"
                       className={styles.dayButton}
+                      disabled={!ready}
                       aria-label={`${formatDayTitle(date)}${dayNotes.length ? `, заметок: ${dayNotes.length}` : ''}`}
                       onClick={() => openDay(day)}
                     >

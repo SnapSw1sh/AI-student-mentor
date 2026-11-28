@@ -1,3 +1,5 @@
+import { controlThreshold, controlType } from './controlRules';
+
 export const MAX_GRADE = 10;
 
 // Округление арифметическое (0.5 — вверх), без правил конкретных ПУД — см. TODO.md.
@@ -41,12 +43,6 @@ export function gradeLevel(value) {
   return 'poor';
 }
 
-export function createEmptyScores(components) {
-  return Object.fromEntries(
-    components.map((c) => [c.key, c.items ? Array(c.items.count).fill('') : '']),
-  );
-}
-
 // Как несколько оценок компонента (ЛР, ДЗ, тесты) сворачиваются в одну. Округление вниз
 // применяется к среднему, а не к каждой оценке.
 export const AGGREGATES = [
@@ -59,22 +55,39 @@ const mean = (values) => values.reduce((sum, v) => sum + v, 0) / values.length;
 
 // Неизвестный способ (например, из шаблона, сохранённого старой версией) считается средним.
 function aggregate(values, mode) {
-  if (values.length === 0) return null;
   const avg = mean(values);
   if (mode === 'floor') return Math.floor(avg);
   if (mode === 'floorBelow4') return avg >= 4 ? avg : Math.floor(avg);
   return avg;
 }
 
-export function componentScore(component, raw) {
-  if (!component.items) return { value: parseGrade(raw) };
+function scoreWithControl(component, rawValue, complete) {
+  const type = controlType(component);
+  const threshold = controlThreshold(component);
+  const value = rawValue ?? 0;
+  if (type === 'blocking') {
+    if (!complete) return { value, rawValue, controlState: 'waiting' };
+    if (value + EPSILON < threshold) return { value, rawValue, controlState: 'blocked' };
+  } else if (type === 'semi_blocking' && rawValue !== null && value + EPSILON < threshold) {
+    return { value: 0, rawValue, controlState: 'zeroed' };
+  }
+  return { value, rawValue };
+}
 
-  const values = Array.from({ length: component.items.count }, (_, i) => parseGrade(raw?.[i]))
-    .filter((v) => v !== null);
+export function componentScore(component, raw) {
+  if (!component.items) {
+    const value = parseGrade(raw);
+    return scoreWithControl(component, value, value !== null);
+  }
+
+  const total = component.items.count;
+  const values = Array.from({ length: total }, (_, i) => parseGrade(raw?.[i]));
+  const filled = values.filter((value) => value !== null).length;
+  const rawValue = filled ? aggregate(values.map((value) => value ?? 0), component.items.aggregate) : null;
   return {
-    value: aggregate(values, component.items.aggregate),
-    filled: values.length,
-    total: component.items.count,
+    ...scoreWithControl(component, rawValue, filled === total),
+    filled,
+    total,
   };
 }
 
@@ -88,11 +101,8 @@ export function areWeightsValid(weights) {
 }
 
 // Два режима карточки результата:
-//   average — накоп без экзамена: взвешенное среднее по внесённым оценкам, приведённое к 10
-//             (так считают в ВШЭ);
-//   total   — итог: сколько баллов итоговой оценки набрано по всем внесённым оценкам, включая
-//             экзамен, если он внесён. Без экзамена его максимум — сумма весов остальных частей.
-// Цвет у каждого режима свой — по тому числу, которое показано.
+// Накоп делит вклад на суммарный вес всех компонентов без экзамена.
+// Итог складывает вклады без пересчёта весов.
 export function calculate({ components, weights, scores, target }) {
   const rows = components.map((c) => ({
     ...c,
@@ -101,44 +111,41 @@ export function calculate({ components, weights, scores, target }) {
   }));
   const exam = rows.find((r) => r.isExam);
   const regular = rows.filter((r) => !r.isExam);
-  const filled = regular.filter((r) => r.value !== null);
-
-  const filledWeight = filled.reduce((sum, r) => sum + r.weight, 0);
-  if (filled.length === 0 || filledWeight <= 0) return { status: 'empty' };
-
-  const earned = filled.reduce((sum, r) => sum + r.weight * r.value, 0);
-  const average = earned / filledWeight;
-  const maxEarned = regular.reduce((sum, r) => sum + r.weight, 0) * MAX_GRADE;
-  const allRegularFilled = regular.every((r) => r.value !== null || r.weight === 0);
-  const examIncluded = exam?.value != null;
-  const total = earned + (examIncluded ? exam.weight * exam.value : 0);
+  const regularWeight = regular.reduce((sum, r) => sum + r.weight, 0);
+  const blocked = rows.filter((r) => r.controlState === 'blocked');
+  const waitingRegular = regular.some((r) => r.controlState === 'waiting');
+  const examIncluded = exam?.rawValue != null && exam.controlState !== 'waiting';
+  const earned = regular.reduce((sum, r) => sum + r.weight * r.value, 0);
+  const average = regularWeight > 0 ? earned / regularWeight : null;
+  const total = blocked.length ? null : earned + (exam ? exam.weight * exam.value : 0);
 
   return {
     status: 'ok',
     average,
-    averageLevel: gradeLevel(average),
+    averageLevel: average === null ? null : gradeLevel(average),
     total,
-    totalLevel: gradeLevel(total),
+    totalLevel: total === null ? null : gradeLevel(total),
     examIncluded,
-    allRegularFilled,
-    maxEarned,
-    outlook: examOutlook({ exam, earned, allRegularFilled, target }),
+    examPending: exam?.controlState === 'waiting' && exam.rawValue !== null,
+    maxEarned: regularWeight * MAX_GRADE,
+    outlook: blocked.length
+      ? { type: 'blocked', elements: blocked }
+      : examOutlook({ exam, examIncluded, earned, total, waitingRegular, target }),
   };
 }
 
-function examOutlook({ exam, earned, allRegularFilled, target }) {
-  if (exam?.value != null) {
-    if (!allRegularFilled) return { type: 'incomplete' };
-    const final = earned + exam.weight * exam.value;
-    return { type: 'final', value: final, rounded: roundHalfUp(final) };
-  }
+function examOutlook({ exam, examIncluded, earned, total, waitingRegular, target }) {
+  const type = exam ? controlType(exam) : 'none';
+  const threshold = exam ? controlThreshold(exam) : 0;
+  if (waitingRegular) return { type: 'waiting-control' };
+  if (!exam || examIncluded) return { type: 'final', value: total, rounded: roundHalfUp(total) };
   if (target == null) return { type: 'noTarget' };
-  if (!allRegularFilled) return { type: 'incomplete' };
-  if (!exam || exam.weight <= 0) return { type: 'noExam' };
 
   // Оценка «target» — это итог не ниже target − 0.5 (после арифметического округления).
-  const need = (target - 0.5 - earned) / exam.weight;
-  if (need <= EPSILON) return { type: 'guaranteed' };
+  const remaining = target - 0.5 - earned;
+  if (remaining <= EPSILON && type !== 'blocking') return { type: 'guaranteed' };
+  const required = remaining <= EPSILON ? 0 : exam.weight > 0 ? remaining / exam.weight : Infinity;
+  const need = Math.max(required, type === 'none' ? 0 : threshold);
   if (need > MAX_GRADE + EPSILON) {
     return { type: 'unreachable', best: roundHalfUp(earned + exam.weight * MAX_GRADE) };
   }

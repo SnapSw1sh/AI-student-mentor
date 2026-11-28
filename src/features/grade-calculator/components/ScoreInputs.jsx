@@ -1,15 +1,9 @@
 import { useEffect, useId, useState } from 'react';
 import { ChevronDownIcon } from '../../../shared/ui/icons';
 import { componentScore, formatGrade } from '../lib/gradeMath';
+import { ControlBadge } from './ControlBadge';
+import { ComponentDot } from './ComponentDot';
 import styles from './ScoreInputs.module.css';
-
-const DOT_CLASS = {
-  activity: styles.dotActivity,
-  labs: styles.dotLabs,
-  homework: styles.dotHomework,
-  tests: styles.dotTests,
-  exam: styles.dotExam,
-};
 
 // У ЛР и тестов несколько оценок: поле показывает их среднее и раскрывает панель с каждой
 // оценкой. Панель встаёт под рядом полей, а не всплывает поверх: так она не наезжает на
@@ -33,12 +27,14 @@ export function ScoreInputs({ components, scores, onScoreChange, onItemChange })
       <div className={styles.row}>
         {components.map((component) => {
           const inputId = `${panelId}-${component.key}`;
+          const { controlState } = componentScore(component, scores[component.key]);
           return (
             <div key={component.key} className={styles.field}>
               <label htmlFor={inputId} className={styles.label}>
-                <span className={`${styles.dot} ${DOT_CLASS[component.dot] ?? ''}`.trim()} />
+                <ComponentDot component={component} />
                 {component.label}
               </label>
+              <ControlBadge component={component} state={controlState} />
               {component.items ? (
                 <MultiScoreButton
                   id={inputId}
@@ -83,7 +79,7 @@ export function ScoreInputs({ components, scores, onScoreChange, onItemChange })
 }
 
 function MultiScoreButton({ id, component, raw, expanded, controls, onToggle }) {
-  const { value, filled, total } = componentScore(component, raw);
+  const { rawValue: value, filled, total } = componentScore(component, raw);
   return (
     <button
       id={id}
@@ -106,7 +102,7 @@ function MultiScoreButton({ id, component, raw, expanded, controls, onToggle }) 
 }
 
 function ItemsPanel({ id, component, raw, onItemChange }) {
-  const { value, filled, total } = componentScore(component, raw);
+  const { rawValue: value, filled, total } = componentScore(component, raw);
   const baseId = useId();
 
   return (
@@ -123,7 +119,7 @@ function ItemsPanel({ id, component, raw, onItemChange }) {
           return (
             <div key={itemId} className={styles.item}>
               <label htmlFor={itemId} className={styles.itemLabel}>
-                {component.items.names?.[index] || `${component.items.itemLabel} ${index + 1}`}
+                {component.items.names?.[index]?.trim() || `${component.items.itemLabel} ${index + 1}`}
               </label>
               <span className={`${styles.box} ${styles.itemBox}`}>
                 <input

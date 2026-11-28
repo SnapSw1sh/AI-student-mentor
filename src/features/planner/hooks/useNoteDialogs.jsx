@@ -7,22 +7,22 @@ import { usePlannerNotes } from './usePlannerNotes';
 // Окна заметок, общие для недели, месяца и дедлайнов: создание и правка заметки и список
 // всех заметок дня («ещё N»). Компонент рендерит `dialogs` у себя в разметке.
 export function useNoteDialogs() {
-  const { notes, create, update, remove } = usePlannerNotes();
+  const { notes, ready, create, update, remove } = usePlannerNotes();
   const [dialog, setDialog] = useState(null);
 
-  const openCreate = (fields) => setDialog({ kind: 'note', note: fields });
-  const openEdit = (note) => setDialog({ kind: 'note', note });
-  const openDay = (day) => setDialog({ kind: 'day', day });
+  const openCreate = (fields) => ready && setDialog({ kind: 'note', note: fields });
+  const openEdit = (note) => ready && setDialog({ kind: 'note', note });
+  const openDay = (day) => ready && setDialog({ kind: 'day', day });
   const close = () => setDialog(null);
 
-  const handleSave = (fields) => {
+  const handleSave = async (fields) => {
     const { note } = dialog;
-    const ok = note.id ? update(note.id, fields) : create(fields);
-    if (ok) close();
+    const saved = note.id ? await update(note.id, fields) : await create(fields);
+    if (saved) setDialog((current) => current === dialog ? null : current);
   };
 
-  const handleDelete = () => {
-    if (remove(dialog.note.id)) close();
+  const handleDelete = async () => {
+    if (await remove(dialog.note.id)) setDialog((current) => current === dialog ? null : current);
   };
 
   const dialogs = (

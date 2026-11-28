@@ -26,33 +26,6 @@
   white-space: nowrap;
 }
 
-.dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.dotActivity {
-  background: var(--color-dot-activity);
-}
-
-.dotLabs {
-  background: var(--color-dot-labs);
-}
-
-.dotHomework {
-  background: var(--color-dot-homework);
-}
-
-.dotTests {
-  background: var(--color-dot-tests);
-}
-
-.dotExam {
-  background: var(--color-dot-exam);
-}
-
 .box {
   height: 38px;
   padding: 0 12px;
@@ -168,7 +141,7 @@
 
 .items {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 120px), 1fr));
   gap: 10px 16px;
 }
 
@@ -179,11 +152,11 @@
 }
 
 .itemLabel {
-  min-width: 28px;
+  min-width: 0;
   font-size: 10px;
   font-weight: 500;
   color: var(--color-heading);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .itemBox {

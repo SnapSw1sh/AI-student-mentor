@@ -1,0 +1,75 @@
+.form {
+  display: grid;
+  gap: 10px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.input,
+.file {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--color-field-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-heading);
+  font: inherit;
+}
+
+.file::file-selector-button {
+  margin-right: 8px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--color-formula-chip);
+  color: var(--color-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.primary,
+.secondary {
+  padding: 8px 14px;
+  border: 1px solid var(--color-primary);
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.primary {
+  background: var(--color-primary);
+  color: var(--color-surface);
+}
+
+.secondary {
+  background: var(--color-surface);
+  color: var(--color-primary);
+}
+
+.primary:disabled,
+.secondary:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.help,
+.error {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.help {
+  color: var(--color-text-secondary);
+}
+
+.error {
+  color: var(--color-grade-poor);
+}

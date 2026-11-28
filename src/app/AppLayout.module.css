@@ -33,3 +33,10 @@
     --main-pad-bottom: 24px;
   }
 }
+.profileStatus {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  width: min(100% - 32px, 408px);
+  margin: 64px auto;
+}

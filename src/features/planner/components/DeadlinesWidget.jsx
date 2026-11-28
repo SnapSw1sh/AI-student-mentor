@@ -15,16 +15,17 @@ import styles from './DeadlinesWidget.module.css';
 export function DeadlinesWidget() {
   const { user } = useAuth();
   const userId = user?.user_id;
-  const { notes, tags, noteTone, noteTags } = usePlannerNotes();
+  const { notes, tags, noteTone, noteTags, ready, status } = usePlannerNotes();
   const { openEdit, dialogs } = useNoteDialogs();
-  const [filter, setFilter] = useState(() => plannerApi.loadDeadlineFilter(userId));
+  const [filter, setFilter] = useState(null);
   const [filterOpen, setFilterOpen] = useState(false);
   const filterRef = useRef(null);
   const popoverId = useId();
   const todayISO = toISODate(new Date());
 
   // Удалённые теги в фильтре не учитываются.
-  const activeFilter = filter.filter((id) => tags.some((t) => t.id === id));
+  const activeFilter = (filter ?? plannerApi.loadDeadlineFilter(userId))
+    .filter((id) => tags.some((t) => t.id === id));
   const upcoming = notes
     .filter((note) => note.end >= todayISO)
     .filter((note) => !activeFilter.length || note.tagIds?.some((id) => activeFilter.includes(id)))
@@ -56,6 +57,8 @@ export function DeadlinesWidget() {
 
   let emptyText = 'Ближайших записей в календаре нет.';
   if (activeFilter.length) emptyText = 'Нет ближайших записей с выбранными тегами.';
+  if (status === 'loading') emptyText = 'Загружаем записи…';
+  if (status === 'error') emptyText = 'Не удалось загрузить записи календаря.';
 
   return (
     <section className={styles.card} aria-labelledby="deadlines-title">
@@ -71,6 +74,7 @@ export function DeadlinesWidget() {
             aria-controls={popoverId}
             aria-label={activeFilter.length ? `Фильтр по тегам, выбрано: ${activeFilter.length}` : 'Фильтр по тегам'}
             title="Фильтр по тегам"
+            disabled={!ready}
             onClick={() => setFilterOpen((o) => !o)}
           >
             <FilterIcon className={styles.filterIcon} />

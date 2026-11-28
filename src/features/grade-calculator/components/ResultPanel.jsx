@@ -1,6 +1,6 @@
 import { useId } from 'react';
-import { InfoIcon } from '../../../shared/ui/icons';
 import { MAX_GRADE, formatGrade, formatPreciseGrade } from '../lib/gradeMath';
+import { controlThreshold } from '../lib/controlRules';
 import styles from './ResultPanel.module.css';
 
 const LEVEL_CLASS = {
@@ -11,20 +11,21 @@ const LEVEL_CLASS = {
 };
 
 const MODES = [
-  { id: 'average', label: 'Без экзамена', hint: 'Взвешенное среднее по внесённым оценкам, из 10' },
-  { id: 'total', label: 'Итог', hint: 'Баллы итоговой оценки по всем внесённым оценкам, с экзаменом' },
+  { id: 'average', label: 'Без экзамена', hint: 'Взвешенное среднее без экзамена. Пустые оценки учитываются как 0' },
+  { id: 'total', label: 'Итог', hint: 'Вклад всех компонентов. Пустые оценки учитываются как 0' },
 ];
 
 function totalCaption(result) {
+  if (result.outlook.type === 'blocked') return '';
+  if (result.outlook.type === 'waiting-control' || result.examPending) return 'Предварительный итог';
+  if (result.outlook.type === 'final' && !result.examIncluded) return 'По всем компонентам';
   if (!result.examIncluded) return `Без экзамена максимум — ${formatGrade(result.maxEarned)}`;
-  if (!result.allRegularFilled) return 'С экзаменом, но внесены не все оценки';
   return 'С учётом экзамена';
 }
 
 export function ResultPanel({
   result,
   emptyMessage,
-  note,
   mode,
   onModeChange,
   target,
@@ -69,7 +70,7 @@ export function ResultPanel({
         />
       </div>
       <p className={styles.caption}>
-        {isOk && (isTotal ? totalCaption(result) : 'Среднее по внесённым оценкам без экзамена')}
+        {isOk && (isTotal ? totalCaption(result) : 'Среднее без экзамена. Пустые оценки — 0')}
       </p>
 
       <div className={styles.divider} />
@@ -91,18 +92,27 @@ export function ResultPanel({
         Посчитать
       </button>
 
-      {note && (
-        <p className={styles.note}>
-          <InfoIcon className={styles.noteIcon} />
-          {note}
-        </p>
-      )}
     </div>
   );
 }
 
 function Outlook({ outlook, target, onTargetChange }) {
   const inputId = useId();
+
+  if (outlook.type === 'blocked') {
+    return (
+      <div className={styles.hintBody} role="status">
+        <span className={styles.hintWarning}>Итог заблокирован</span>
+        <span className={styles.hintNote}>{outlook.elements.map((element) =>
+          `«${element.label}» — нужно не менее ${formatPreciseGrade(controlThreshold(element))}`,
+        ).join(', ')}</span>
+      </div>
+    );
+  }
+
+  if (outlook.type === 'waiting-control') {
+    return <p className={styles.hintText}>Внесите оценки за блокирующие элементы, чтобы получить итог.</p>;
+  }
 
   if (outlook.type === 'final') {
     return (
@@ -157,10 +167,6 @@ function OutlookText({ outlook }) {
           <span className={styles.hintNote}>максимум с 10 на экзамене — {outlook.best}</span>
         </>
       );
-    case 'incomplete':
-      return <span className={styles.hintNote}>внесите все оценки, кроме экзамена</span>;
-    case 'noExam':
-      return <span className={styles.hintNote}>в формуле нет экзамена</span>;
     default:
       return <span className={styles.hintNote}>введите желаемую оценку от 1 до 10</span>;
   }

@@ -67,65 +67,6 @@
   color: var(--color-error);
 }
 
-.palette {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.swatch {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  color: white;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.swatch[aria-pressed='true'] {
-  box-shadow: 0 0 0 2px var(--color-formula-bg), 0 0 0 4px var(--color-heading);
-}
-
-.swatchCheck {
-  width: 14px;
-  height: 14px;
-}
-
-.custom {
-  height: 28px;
-  padding: 0 10px 0 4px;
-  border: 1px solid var(--color-field-border);
-  border-radius: 14px;
-  background: var(--color-surface);
-  font-size: 12px;
-  color: var(--color-heading);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  cursor: pointer;
-}
-
-.custom input {
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  cursor: pointer;
-}
-
-.custom input::-webkit-color-swatch-wrapper {
-  padding: 0;
-}
-
-.custom input::-webkit-color-swatch {
-  border: 0;
-  border-radius: 50%;
-}
-
 .actions {
   display: flex;
   align-items: center;
@@ -155,8 +96,6 @@
   background: var(--color-grade-poor-bg);
 }
 
-.swatch:focus-visible,
-.custom:focus-within,
 .done:focus-visible,
 .delete:focus-visible {
   outline: 2px solid var(--color-focus);

@@ -14,13 +14,14 @@ const sameName = (a, b) => a.trim().toLocaleLowerCase('ru') === b.trim().toLocal
 // Теги заметки, как в Notion: строка выбранных тегов и поле, в котором тег ищется или сразу
 // создаётся. Порядок тегов — их приоритет (первый задаёт цвет заметки), поэтому теги
 // переставляются перетаскиванием или Alt+← / →; размер тегов при этом не меняется.
-export function TagInput({ value, onChange }) {
+export function TagInput({ value, onChange, onPendingChange, disabled, maxTags }) {
   const { tags, createTag } = usePlannerNotes();
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const [editingId, setEditingId] = useState(null);
   const [draggingId, setDraggingId] = useState(null);
+  const [creating, setCreating] = useState(false);
   const rootRef = useRef(null);
   const inputRef = useRef(null);
   const valueRef = useRef(value);
@@ -37,20 +38,31 @@ export function TagInput({ value, onChange }) {
     (t) => !value.includes(t.id) && t.name.toLocaleLowerCase('ru').includes(trimmed.toLocaleLowerCase('ru')),
   );
   const canCreate = trimmed.length > 0 && !tags.some((t) => sameName(t.name, trimmed));
-  const items = [...options.map((tag) => ({ kind: 'tag', tag })), ...(canCreate ? [{ kind: 'create' }] : [])];
+  const atLimit = value.length >= maxTags;
+  const locked = disabled || creating;
+  const items = atLimit ? []
+    : [...options.map((tag) => ({ kind: 'tag', tag })), ...(canCreate ? [{ kind: 'create' }] : [])];
   const activeIndex = Math.min(active, items.length - 1);
 
   const add = (id) => {
-    onChange([...value, id]);
+    onChange((previous) => previous.includes(id) || previous.length >= maxTags ? previous : [...previous, id]);
     setQuery('');
     setActive(0);
   };
 
-  const choose = (item) => {
+  const choose = async (item) => {
+    if (locked || atLimit) return;
     if (item.kind === 'tag') add(item.tag.id);
     else {
-      const tag = createTag(trimmed.slice(0, TAG_NAME_MAX));
-      if (tag) add(tag.id);
+      setCreating(true);
+      onPendingChange(true);
+      try {
+        const tag = await createTag(trimmed.slice(0, TAG_NAME_MAX));
+        if (tag) add(tag.id);
+      } finally {
+        setCreating(false);
+        onPendingChange(false);
+      }
     }
   };
 
@@ -85,6 +97,7 @@ export function TagInput({ value, onChange }) {
   };
 
   const handleChipKeyDown = (index, event) => {
+    if (locked) return;
     if (event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
       event.preventDefault();
       const target = index + (event.key === 'ArrowLeft' ? -1 : 1);
@@ -99,7 +112,7 @@ export function TagInput({ value, onChange }) {
   // Перестановка тегов. Слушаем окно, а не сам тег: при перестановке React переносит его
   // узел в DOM, и захват указателя на нём теряется.
   const handleChipPointerDown = (id, event) => {
-    if (event.button !== 0 || event.target.closest('button')) return;
+    if (locked || event.button !== 0 || event.target.closest('button')) return;
     const x0 = event.clientX;
     const y0 = event.clientY;
     let dragging = false;
@@ -155,6 +168,7 @@ export function TagInput({ value, onChange }) {
               type="button"
               className={styles.chipButton}
               aria-label={`Настроить тег «${tag.name}»`}
+              disabled={locked}
               onClick={() => setEditingId(tag.id)}
             >
               <MoreIcon className={styles.chipIcon} />
@@ -163,6 +177,7 @@ export function TagInput({ value, onChange }) {
               type="button"
               className={styles.chipButton}
               aria-label={`Убрать тег «${tag.name}»`}
+              disabled={locked}
               onClick={() => removeAt(index)}
             >
               <CloseIcon className={styles.chipIcon} />
@@ -174,7 +189,8 @@ export function TagInput({ value, onChange }) {
           className={styles.input}
           value={query}
           maxLength={TAG_NAME_MAX}
-          placeholder={selected.length ? 'Ещё тег…' : 'Найти или создать тег'}
+          placeholder={creating ? 'Создаём тег…' : atLimit ? `Не больше ${maxTags} тегов` : selected.length ? 'Ещё тег…' : 'Найти или создать тег'}
+          disabled={locked}
           role="combobox"
           aria-expanded={open && items.length > 0}
           aria-controls={listboxId}
@@ -191,7 +207,7 @@ export function TagInput({ value, onChange }) {
         />
       </div>
 
-      {open && items.length > 0 && (
+      {open && !locked && items.length > 0 && (
         // mousedown не уводит фокус из поля — иначе список закрылся бы до клика.
         <ul id={listboxId} role="listbox" className={styles.options} onMouseDown={(e) => e.preventDefault()}>
           {items.map((item, index) => (

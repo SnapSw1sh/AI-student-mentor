@@ -47,39 +47,15 @@
   height: 14px;
 }
 
+.componentName {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
 .group {
   display: flex;
   flex-direction: column;
-}
-
-.dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-
-.dotActivity {
-  background: var(--color-dot-activity);
-}
-
-.dotLabs {
-  background: var(--color-dot-labs);
-}
-
-.dotHomework {
-  background: var(--color-dot-homework);
-}
-
-.dotTests {
-  background: var(--color-dot-tests);
-}
-
-.dotExam {
-  background: var(--color-dot-exam);
-}
-
-.dotNone {
-  background: var(--color-label);
 }
 
 .input {

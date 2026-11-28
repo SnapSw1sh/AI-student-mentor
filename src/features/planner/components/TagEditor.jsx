@@ -1,7 +1,7 @@
-import { useState } from 'react';
-import { CheckIcon } from '../../../shared/ui/icons';
+import { useRef, useState } from 'react';
+import { ColorPalette } from '../../../shared/ui/ColorPalette';
 import { usePlannerNotes } from '../hooks/usePlannerNotes';
-import { TAG_PALETTE, toneFromColor } from '../lib/color';
+import { toneFromColor } from '../lib/color';
 import { toneStyle } from '../lib/noteTone';
 import styles from './TagEditor.module.css';
 
@@ -14,6 +14,8 @@ export function TagEditor({ tag, onClose }) {
   const [name, setName] = useState(tag.name);
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const nameRequest = useRef(null);
 
   const commitName = () => {
     const trimmed = name.trim();
@@ -30,19 +32,29 @@ export function TagEditor({ tag, onClose }) {
       return false;
     }
     setError('');
-    return updateTag(tag.id, { name: trimmed });
+    if (nameRequest.current?.name === trimmed) return nameRequest.current.promise;
+    const promise = updateTag(tag.id, { name: trimmed }).finally(() => {
+      if (nameRequest.current?.promise === promise) nameRequest.current = null;
+    });
+    nameRequest.current = { name: trimmed, promise };
+    return promise;
   };
 
-  const handleDone = () => {
-    if (commitName()) onClose();
+  const handleDone = async () => {
+    if (await commitName()) onClose();
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!confirmDelete) {
       setConfirmDelete(true);
       return;
     }
-    if (deleteTag(tag.id)) onClose();
+    setDeleting(true);
+    try {
+      if (await deleteTag(tag.id)) onClose();
+    } finally {
+      setDeleting(false);
+    }
   };
 
   return (
@@ -77,40 +89,14 @@ export function TagEditor({ tag, onClose }) {
 
       <div className={styles.field}>
         <span className={styles.label}>Цвет</span>
-        <div className={styles.palette}>
-          {TAG_PALETTE.map((color) => {
-            const current = color.toLowerCase() === tag.color.toLowerCase();
-            return (
-              <button
-                key={color}
-                type="button"
-                className={styles.swatch}
-                style={{ background: color }}
-                aria-label={`Цвет ${color}`}
-                aria-pressed={current}
-                onClick={() => updateTag(tag.id, { color })}
-              >
-                {current && <CheckIcon className={styles.swatchCheck} />}
-              </button>
-            );
-          })}
-          <label className={styles.custom} title="Свой цвет">
-            <input
-              type="color"
-              value={tag.color}
-              onChange={(e) => updateTag(tag.id, { color: e.target.value })}
-              aria-label="Свой цвет"
-            />
-            <span>Свой</span>
-          </label>
-        </div>
+        <ColorPalette value={tag.color} onChange={(color) => updateTag(tag.id, { color })} />
       </div>
 
       <div className={styles.actions}>
-        <button type="button" className={styles.done} onClick={handleDone}>
+        <button type="button" className={styles.done} onClick={handleDone} disabled={deleting}>
           Готово
         </button>
-        <button type="button" className={styles.delete} onClick={handleDelete}>
+        <button type="button" className={styles.delete} onClick={handleDelete} disabled={deleting}>
           {confirmDelete ? 'Удалить из всех заметок?' : 'Удалить тег'}
         </button>
       </div>

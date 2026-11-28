@@ -34,10 +34,17 @@
   color: var(--color-label);
 }
 
+.formulaBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 3px;
+}
+
 .tabs {
   width: 307px;
   max-width: 100%;
-  margin-top: 3px;
   border-radius: 8px;
   background: var(--color-input-bg);
   display: grid;
@@ -152,6 +159,15 @@
   gap: 10px;
 }
 
+.requestMessage {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+}
+
 .templateActions {
   display: flex;
   flex-wrap: wrap;
@@ -169,6 +185,13 @@
 
 .linkButton:hover {
   color: var(--color-navy);
+}
+
+.downloadIcon {
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  vertical-align: text-bottom;
 }
 
 .linkDanger {

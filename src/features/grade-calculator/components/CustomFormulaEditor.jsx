@@ -7,16 +7,11 @@ import {
   TrashIcon,
 } from '../../../shared/ui/icons';
 import { AGGREGATES, areWeightsValid, formatGrade, isGradeInput, isWeightInput, weightsSum } from '../lib/gradeMath';
-import { newItem, newRow, rowValue, rowsWeights } from '../lib/customFormula';
+import { CONTROL_TYPES, DEFAULT_CONTROL_THRESHOLD, hasSemiBlocking } from '../lib/controlRules';
+import { MAX_GRADE_ITEMS, newItem, newRow, rowValue, rowsWeights } from '../lib/customFormula';
+import { ControlBadge } from './ControlBadge';
+import { ComponentColorPicker } from './ComponentColorPicker';
 import styles from './CustomFormulaEditor.module.css';
-
-const DOT_CLASS = {
-  activity: styles.dotActivity,
-  labs: styles.dotLabs,
-  homework: styles.dotHomework,
-  tests: styles.dotTests,
-  exam: styles.dotExam,
-};
 
 const NAME_MAX = 40;
 
@@ -27,6 +22,9 @@ export function CustomFormulaEditor({
   onTemplateNameChange,
   onSave,
   saveErrors,
+  saveDisabled,
+  saving,
+  editing,
 }) {
   const [expandedIds, setExpandedIds] = useState(() => new Set());
   const nameId = useId();
@@ -97,28 +95,29 @@ export function CustomFormulaEditor({
 
         {rows.map((row) => {
           const expanded = expandedIds.has(row.id);
-          const value = rowValue(row);
+          const { value, rawValue, controlState } = rowValue(row);
           const weight = weights[row.id];
           const hasItems = row.items.length > 0;
-          const contribution = value !== null && weight !== null ? (value * weight).toFixed(2) : '—';
+          const contribution = weight !== null && controlState !== 'blocked'
+            ? (value * weight).toFixed(2) : '—';
           const label = row.name.trim() || 'компонент без названия';
           const panelId = `${row.id}-panel`;
 
           return (
             <div key={row.id} className={styles.group}>
               <div className={styles.row}>
-                <span
-                  className={`${styles.dot} ${DOT_CLASS[row.dot] ?? styles.dotNone}`}
-                  aria-hidden="true"
-                />
-                <input
-                  className={styles.input}
-                  value={row.name}
-                  maxLength={NAME_MAX}
-                  placeholder="Название"
-                  aria-label="Название компонента"
-                  onChange={(e) => updateRow(row.id, { name: e.target.value })}
-                />
+                <ComponentColorPicker row={row} label={label} onChange={(color) => updateRow(row.id, { color })} />
+                <span className={styles.componentName}>
+                  <input
+                    className={styles.input}
+                    value={row.name}
+                    maxLength={NAME_MAX}
+                    placeholder="Название"
+                    aria-label="Название компонента"
+                    onChange={(e) => updateRow(row.id, { name: e.target.value })}
+                  />
+                  <ControlBadge component={row} state={controlState} />
+                </span>
                 <span className={styles.cell}>
                   <span className={styles.cellLabel} aria-hidden="true">
                     Коэффициент
@@ -139,7 +138,7 @@ export function CustomFormulaEditor({
                   <span className={styles.score}>
                     {hasItems ? (
                       <span className={`${styles.input} ${styles.scoreInput} ${styles.computed}`} title="Считается по оценкам ниже">
-                        {value === null ? '—' : formatGrade(value)}
+                        {rawValue === null ? '—' : formatGrade(rawValue)}
                       </span>
                     ) : (
                       <input
@@ -206,6 +205,24 @@ export function CustomFormulaEditor({
                         <ChevronDownIcon className={styles.selectIcon} />
                       </span>
                     </label>
+                    <label className={styles.selectField}>
+                      <span className={styles.label}>Тип элемента</span>
+                      <span className={styles.selectBox}>
+                        <select
+                          className={styles.select}
+                          value={row.controlType}
+                          onChange={(event) => updateRow(row.id, {
+                            controlType: event.target.value,
+                            minScore: event.target.value === 'none' ? null : DEFAULT_CONTROL_THRESHOLD,
+                          })}
+                        >
+                          {CONTROL_TYPES.map((type) => (
+                            <option key={type.id} value={type.id}>{type.label}</option>
+                          ))}
+                        </select>
+                        <ChevronDownIcon className={styles.selectIcon} />
+                      </span>
+                    </label>
                     <label className={styles.checkbox}>
                       <input
                         type="checkbox"
@@ -248,7 +265,7 @@ export function CustomFormulaEditor({
                     </div>
                   ))}
 
-                  <button type="button" className={`${styles.addButton} ${styles.addSmall}`} onClick={() => addItem(row.id)}>
+                  <button type="button" className={`${styles.addButton} ${styles.addSmall}`} onClick={() => addItem(row.id)} disabled={row.items.length >= MAX_GRADE_ITEMS}>
                     <PlusIcon className={styles.icon} />
                     Добавить оценку
                   </button>
@@ -296,16 +313,18 @@ export function CustomFormulaEditor({
             maxLength={60}
             placeholder="Например, «Матанализ, 1 модуль»"
             aria-invalid={Boolean(saveErrors.name)}
+            disabled={saving}
             aria-describedby={`${nameId}-error`}
             onChange={(e) => onTemplateNameChange(e.target.value)}
           />
-          <button type="submit" className={styles.saveButton}>
-            Сохранить в шаблоны
+          <button type="submit" className={styles.saveButton} disabled={saveDisabled}>
+            {saving ? 'Сохраняем…' : editing ? 'Сохранить изменения' : 'Сохранить в шаблоны'}
           </button>
         </div>
         <p id={`${nameId}-error`} className={styles.error} aria-live="polite">
           {saveErrors.name || saveErrors.rows || ''}
         </p>
+        {hasSemiBlocking(rows) && <p className={styles.hint}>Шаблон с полублоком сохранится в этом браузере. Его можно перенести через JSON.</p>}
       </form>
     </div>
   );

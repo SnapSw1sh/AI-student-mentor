@@ -3,6 +3,7 @@ import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from '../../../shared/ui/
 import { useNoteDialogs } from '../hooks/useNoteDialogs';
 import { useNoteDrag } from '../hooks/useNoteDrag';
 import { usePlannerNotes } from '../hooks/usePlannerNotes';
+import { PlannerStatus } from './PlannerStatus';
 import {
   WEEKDAYS,
   addDays,
@@ -26,7 +27,7 @@ const MAX_LANES = 5;
 const noteClass = (extra = '') => [styles.note, extra].filter(Boolean).join(' ');
 
 export function WeekCalendar() {
-  const { notes, move, noteTone } = usePlannerNotes();
+  const { notes, move, noteTone, ready } = usePlannerNotes();
   const { openCreate: openNoteDialog, openEdit, openDay, dialogs } = useNoteDialogs();
   const gridRef = useRef(null);
   const today = new Date();
@@ -111,7 +112,8 @@ export function WeekCalendar() {
       </header>
 
       {/* Сетка недели — от планшета и шире; на телефоне вместо неё список по дням ниже. */}
-      <div className={styles.week}>
+      <PlannerStatus />
+      <div className={styles.week} aria-busy={!ready}>
         <div className={styles.weekdays} aria-hidden="true">
           {WEEKDAYS.map((name) => (
             <span key={name}>{name}</span>
@@ -139,6 +141,7 @@ export function WeekCalendar() {
                   type="button"
                   className={styles.addButton}
                   aria-label={`Добавить заметку на ${formatDayTitle(date)}`}
+                  disabled={!ready}
                   onClick={() => openCreate(day)}
                 >
                   <PlusIcon className={styles.addIcon} />
@@ -235,6 +238,7 @@ export function WeekCalendar() {
                   type="button"
                   className={styles.addButton}
                   aria-label={`Добавить заметку на ${formatDayTitle(date)}`}
+                  disabled={!ready}
                   onClick={() => openCreate(day)}
                 >
                   <PlusIcon className={styles.addIcon} />
@@ -257,9 +261,9 @@ export function WeekCalendar() {
                     </button>
                   ))}
                 </div>
-              ) : (
+              ) : ready ? (
                 <p className={styles.agendaEmpty}>Нет заметок</p>
-              )}
+              ) : null}
             </li>
           );
         })}

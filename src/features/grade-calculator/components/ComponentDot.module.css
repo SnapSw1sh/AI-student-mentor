@@ -1,0 +1,28 @@
+.dot {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--color-label);
+}
+
+.dot[data-color="red"] {
+  background: var(--color-dot-activity);
+}
+
+.dot[data-color="blue"] {
+  background: var(--color-dot-labs);
+}
+
+.dot[data-color="amber"] {
+  background: var(--color-dot-homework);
+}
+
+.dot[data-color="purple"] {
+  background: var(--color-dot-tests);
+}
+
+.dot[data-color="green"] {
+  background: var(--color-dot-exam);
+}

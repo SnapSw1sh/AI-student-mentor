@@ -1,10 +1,13 @@
 import { AGGREGATES, areWeightsValid, componentScore, formatWeight, parseWeight } from './gradeMath';
+import { controlType } from './controlRules';
+
+export const MAX_GRADE_ITEMS = 100;
 
 // «Своя формула» — редактируемый список компонентов. Строка хранит введённый текст как есть
 // (вес и оценки — строки из полей), а в формат calculate() переводится только при расчёте.
 
 let sequence = 0;
-const uid = (prefix) => `${prefix}-${Date.now().toString(36)}-${(sequence += 1)}`;
+const uid = (prefix) => `${prefix}_${Date.now().toString(36)}_${(sequence += 1)}`;
 
 export const newItem = (name = '') => ({ id: uid('item'), name, score: '' });
 
@@ -16,6 +19,7 @@ export const newRow = (fields = {}) => ({
   dot: null,
   isExam: false,
   aggregate: 'mean',
+  controlType: 'none',
   items: [],
   ...fields,
 });
@@ -35,13 +39,15 @@ const toComponent = (row) => ({
   key: row.id,
   label: row.name || 'Без названия',
   isExam: row.isExam,
+  controlType: row.controlType,
+  minScore: row.minScore,
   items: row.items.length ? { count: row.items.length, aggregate: row.aggregate } : undefined,
 });
 
 const toScore = (row) => (row.items.length ? row.items.map((item) => item.score) : row.score);
 
 export function rowValue(row) {
-  return componentScore(toComponent(row), toScore(row)).value;
+  return componentScore(toComponent(row), toScore(row));
 }
 
 export function rowsToCalculation(rows) {
@@ -62,15 +68,17 @@ export function validateForSave(rows, name) {
   else if (name.trim().length > 60) errors.name = 'Название — не длиннее 60 символов.';
   if (rows.length === 0) errors.rows = 'Добавьте хотя бы один компонент.';
   else if (rows.some((row) => !row.name.trim())) errors.rows = 'У каждого компонента должно быть название.';
+  else if (rows.some((row) => row.items.length > MAX_GRADE_ITEMS)) {
+    errors.rows = `У компонента может быть до ${MAX_GRADE_ITEMS} оценок.`;
+  }
   else if (!areWeightsValid(rowsWeights(rows))) errors.rows = 'Сумма коэффициентов должна быть равна 1.';
   return errors;
 }
 
 // Сохранённый шаблон — в том же формате, что шаблоны предметов, чтобы вкладка «Шаблон»
 // показывала его так же. Оценки в шаблон не попадают, только состав и коэффициенты.
-export function rowsToTemplate(rows, name, id = uid('my')) {
+export function rowsToTemplate(rows, name) {
   return {
-    id,
     name: name.trim(),
     custom: true,
     components: rows.map((row) => ({
@@ -78,7 +86,11 @@ export function rowsToTemplate(rows, name, id = uid('my')) {
       label: row.name.trim(),
       weight: parseWeight(row.weight),
       dot: row.dot,
+      color: row.color,
       isExam: row.isExam,
+      controlType: row.controlType,
+      shortLabel: row.shortLabel,
+      minScore: row.minScore,
       items: row.items.length
         ? {
             count: row.items.length,
@@ -95,10 +107,15 @@ export function rowsToTemplate(rows, name, id = uid('my')) {
 export function templateToRows(template) {
   return template.components.map((component) =>
     newRow({
+      id: component.key,
       name: component.label,
       weight: formatWeight(component.weight),
       dot: component.dot ?? null,
+      color: component.color,
       isExam: Boolean(component.isExam),
+      controlType: controlType(component),
+      shortLabel: component.shortLabel,
+      minScore: component.minScore,
       aggregate: AGGREGATES.some((a) => a.id === component.items?.aggregate)
         ? component.items.aggregate
         : 'mean',
